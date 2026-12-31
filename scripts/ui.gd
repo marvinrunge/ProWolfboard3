@@ -6,8 +6,11 @@ signal retry
 signal to_menu
 signal resume
 signal mute
+signal pause_req
+signal apk
 
 const Tracks := preload("res://scripts/tracks.gd")
+const Touch := preload("res://scripts/touch.gd")
 const BLUE := Color(0.03, 0.2, 0.62)
 const DARK := Color(0.02, 0.07, 0.2, 0.82)
 const ORANGE := Color(1.0, 0.55, 0.1)
@@ -17,6 +20,8 @@ var hud: Control
 var result: Control
 var pause: Control
 var touch: Control
+var rotate_hint: ColorRect
+var touch_mode := DisplayServer.is_touchscreen_available()
 var l_score: Label
 var l_time: Label
 var l_speed: Label
@@ -114,17 +119,23 @@ func _build_menu() -> void:
 		b.custom_minimum_size = Vector2(640, 84)
 		var n := label(b, d.name, 25)
 		n.position = Vector2(18, 6)
-		var p := label(b, d.info, 14, Color(0.8, 0.88, 1.0), 3)
+		var p := label(b, d.info, 16, Color(0.8, 0.88, 1.0), 3)
 		p.position = Vector2(18, 41)
-		p.size = Vector2(460, 40)
 		p.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		p.size = Vector2(470, 40)
 		var st := label(b, "", 16, ORANGE, 3)
 		st.position = Vector2(480, 10)
 		st.size = Vector2(146, 64)
 		st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		cards.append([b, st])
 	var help := label(menu, "PFEILE / WASD   Lenken · in der Luft Drehen & Flips\nLEERTASTE   halten = ducken, loslassen = springen\nX oder J   Grab (+ Richtung = anderer Grab)\nC oder K   Grinden (nahe am Rail halten)\nR  Neustart     ESC  Pause     M  Ton     Gamepad geht auch", 16, Color(0.92, 0.96, 1.0), 5)
-	at(help, 1, 1, Rect2(-520, -160, 500, 140))
+	if touch_mode:
+		help.text = "LINKER DAUMEN   Lenken · in der Luft Drehen & Flips\nSPRUNG   halten = ducken, loslassen = springen\nGRAB   in der Luft halten (+ Richtung)\nRails: einfach draufspringen, dann Balance halten"
+		help.add_theme_font_size_override("font_size", 20)
+	if OS.has_feature("web") and not OS.has_feature("web_ios") and not OS.has_feature("web_macos"):
+		var ab := button(menu, "Android-App laden (APK)", func(): apk.emit(), 20)
+		at(ab, 1, 0, Rect2(-330, 24, 306, 56))
+	at(help, 1, 1, Rect2(-560, -160, 540, 140))
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 func refresh_menu(save: Dictionary) -> void:
@@ -263,42 +274,32 @@ func show_only(which: String) -> void:
 	hud.visible = which != "menu"
 	result.visible = which == "result"
 	pause.visible = which == "pause"
-	touch.visible = which == "hud" and DisplayServer.is_touchscreen_available()
+	touch.visible = which == "hud" and touch_mode
 	if which == "menu":
 		cards[0][0].grab_focus()
 	elif which in ["result", "pause"]:
 		var root: Control = result if which == "result" else pause
 		root.find_child("first", true, false).grab_focus()
 
-func _circle(sz: int, col: Color) -> ImageTexture:
-	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
-	var c := Vector2(sz, sz) * 0.5
-	for y in sz:
-		for x in sz:
-			var d := Vector2(x + 0.5, y + 0.5).distance_to(c) / (sz * 0.5)
-			var a := 0.0 if d > 1.0 else (0.8 if d > 0.93 else 0.33)
-			img.set_pixel(x, y, Color(col, a))
-	return ImageTexture.create_from_image(img)
-
 func _build_touch() -> void:
-	touch = _full(Control.new())
-	var big_tex := _circle(128, Color.WHITE)
-	var small := _circle(100, Color.WHITE)
-	for b in [["<", "left", 0, Vector2(24, -210), small], [">", "right", 0, Vector2(214, -210), small], ["^", "up", 0, Vector2(119, -300), small], ["v", "down", 0, Vector2(119, -120), small],
-			["SPRUNG", "jump", 1, Vector2(-160, -160), big_tex], ["GRAB", "grab", 1, Vector2(-290, -130), small], ["GRIND", "grind", 1, Vector2(-140, -280), small], ["II", "pause", 1, Vector2(-110, 100), small]]:
-		var anchor := Control.new()
-		anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		touch.add_child(anchor)
-		at(anchor, b[2], 0 if b[1] == "pause" else 1, Rect2(b[3], Vector2.ZERO))
-		var tb := TouchScreenButton.new()
-		tb.texture_normal = b[4]
-		tb.action = b[1]
-		tb.passby_press = b[2] == 0
-		if b[1] == "pause":
-			tb.scale = Vector2(0.7, 0.7)
-		anchor.add_child(tb)
-		var l := label(anchor, b[0], 20 if b[0].length() > 2 else 34)
-		var sz: float = b[4].get_width() * tb.scale.x
-		l.size = Vector2(sz, sz)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	touch = Touch.new()
+	add_child(touch)
+	touch.pause_pressed.connect(func(): pause_req.emit())
+	rotate_hint = ColorRect.new()
+	rotate_hint.color = Color(0.02, 0.08, 0.26, 0.97)
+	add_child(rotate_hint)
+	rotate_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var l := label(rotate_hint, "Bitte Handy\nquer drehen", 110)
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	rotate_hint.visible = false
+
+func _process(_dt: float) -> void:
+	var sz := get_viewport().get_visible_rect().size
+	var portrait: bool = touch_mode and sz.y > sz.x
+	if portrait != rotate_hint.visible:
+		rotate_hint.visible = portrait
+		move_child(rotate_hint, -1)
+		if portrait and touch.visible:
+			pause_req.emit()

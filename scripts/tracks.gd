@@ -6,7 +6,7 @@ extends RefCounted
 const ALL := [
 	{
 		"name": "Kitzbühel – Streif", "place": "Hahnenkamm, Österreich",
-		"info": "Klassische Abfahrt: eisig, steil, schnell. Mausefalle, Steilhang, Hausbergkante, Zielschuss.",
+		"info": "Eisig, steil, schnell: von der Mausefalle bis zum Zielschuss.",
 		"sky": [Color(0.16, 0.38, 0.72), Color(0.75, 0.86, 0.95)], "sun": Color(1, 0.96, 0.88), "sun_deg": [-38, 35],
 		"snow": Color(0.93, 0.96, 1.0), "rock": Color(0.42, 0.4, 0.4), "energy": 1.0, "forest": 1.0, "nets": true, "snowfall": 0,
 		"goal_score": [8000, 20000, 45000], "goal_time": 75.0, "seed": 11,
@@ -25,7 +25,7 @@ const ALL := [
 	},
 	{
 		"name": "Laax – Crap Sogn Gion", "place": "Graubünden, Schweiz",
-		"info": "Snowpark-Paradies: große Kicker, viele Rails und eine lange Halfpipe zum Finale.",
+		"info": "Snowpark: große Kicker, viele Rails, lange Halfpipe.",
 		"sky": [Color(0.1, 0.32, 0.75), Color(0.68, 0.84, 0.98)], "sun": Color(1, 0.98, 0.94), "sun_deg": [-48, -30],
 		"snow": Color(0.97, 0.98, 1.0), "rock": Color(0.45, 0.43, 0.42), "energy": 1.05, "forest": 0.25, "nets": false, "snowfall": 0,
 		"goal_score": [15000, 40000, 90000], "goal_time": 90.0, "seed": 22,
@@ -77,7 +77,7 @@ const ALL := [
 	},
 	{
 		"name": "Verbier – Bec des Rosses", "place": "Wallis, Schweiz",
-		"info": "Freeride pur auf 3223 m: Klippen, Felsrinnen und extreme Steilheit. Nur für Könner.",
+		"info": "Freeride pur: Klippen, Felsrinnen, extrem steil. Für Könner.",
 		"sky": [Color(0.08, 0.2, 0.5), Color(0.6, 0.74, 0.9)], "sun": Color(1, 0.95, 0.9), "sun_deg": [-32, -55],
 		"snow": Color(0.92, 0.95, 1.0), "rock": Color(0.3, 0.3, 0.33), "energy": 1.0, "forest": 0.0, "nets": false, "snowfall": 1,
 		"goal_score": [12000, 32000, 70000], "goal_time": 70.0, "seed": 55,

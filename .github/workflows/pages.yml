@@ -28,7 +28,7 @@ jobs:
           path: |
             ~/godot
             ~/.local/share/godot/export_templates
-          key: godot-${{ env.GODOT }}-web-nothreads
+          key: godot-${{ env.GODOT }}-web-android
       - name: Godot und Web-Templates laden
         if: steps.godot.outputs.cache-hit != 'true'
         run: |
@@ -42,7 +42,7 @@ jobs:
           wait $p1; wait $p2
           unzip -qoj g.zip -d ~/godot
           mv ~/godot/Godot_v* ~/godot/godot
-          unzip -qoj t.tpz 'templates/web_nothreads*' templates/version.txt -d "$dest"
+          unzip -qoj t.tpz 'templates/web_nothreads*' templates/version.txt templates/android_release.apk templates/android_debug.apk -d "$dest"
           rm g.zip t.tpz
       - name: Importieren
         run: ~/godot/godot --headless --import
@@ -53,6 +53,15 @@ jobs:
           mkdir -p build/web
           ~/godot/godot --headless --export-release Web build/web/index.html
           test -s build/web/index.wasm && test -s build/web/index.pck
+      # Gleicher Schluessel bei jedem Build, damit sich die App einfach aktualisieren laesst
+      - uses: actions/cache@v4
+        with:
+          path: ~/wolfboard.keystore
+          key: apk-keystore-v1
+      - name: Android-APK
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64" GODOT_BIN="$HOME/godot/godot" VERSION_CODE="$GITHUB_RUN_NUMBER"
+          tools/build_apk.sh build/web/ProWolfboard.apk
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web

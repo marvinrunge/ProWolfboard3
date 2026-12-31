@@ -15,7 +15,10 @@ Kitzbühel (Streif), Laax (Crap Sogn Gion), Jackson Hole (Corbet's Couloir), Nis
 | C / K | Grinden |
 | R / Esc / M | Neustart / Pause / Ton |
 
-Gamepad und Touch werden unterstützt. `?track=1` bis `?track=5` startet direkt eine Strecke.
+**Handy (Querformat):** linker Daumen = Joystick, rechts SPRUNG und GRAB; Rails werden automatisch gegriffen. Gamepads werden ebenfalls unterstützt. `?track=1` bis `?track=5` startet direkt eine Strecke.
+
+## Android-App
+APK (arm64): https://marvinrunge.github.io/ProWolfboard3/ProWolfboard.apk, auch über den Knopf im Spielmenü. Beim Installieren „Unbekannte Quelle“ erlauben.
 
 ## Veröffentlichung
 `.github/workflows/pages.yml` testet alle Strecken, exportiert das Spiel und stellt es auf GitHub Pages.

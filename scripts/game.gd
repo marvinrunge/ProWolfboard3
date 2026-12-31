@@ -34,9 +34,13 @@ var cam_dir := Vector3.FORWARD
 var look := Vector3.ZERO
 var sounds := {}
 var loop_lv := {}
+var max_scale := 1.0
+var fps_t := 0.0
+var fps_n := 0
 
 func _ready() -> void:
 	randomize()
+	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_inputs()
 	_load()
 	_environment()
@@ -46,11 +50,15 @@ func _ready() -> void:
 	cam.fov = 68
 	ui = UI.new()
 	add_child(ui)
-	ui.play.connect(start_track)
+	ui.play.connect(func(i): _fullscreen(); start_track(i))
 	ui.retry.connect(func(): get_tree().paused = false; start_track(idx))
 	ui.to_menu.connect(func(): get_tree().paused = false; menu())
 	ui.resume.connect(func(): get_tree().paused = false; ui.show_only("hud"))
 	ui.mute.connect(toggle_mute)
+	ui.pause_req.connect(pause_game)
+	ui.apk.connect(func(): JavaScriptBridge.eval("location.href='ProWolfboard.apk'", true))
+	if ui.touch_mode:
+		_mobile_quality()
 	menu()
 	# Fuer Tests und Direktlinks: ?track=2
 	if OS.has_feature("web"):
@@ -277,11 +285,61 @@ func _unhandled_input(e: InputEvent) -> void:
 		toggle_mute()
 	if mode in ["count", "run"]:
 		if e.is_action_pressed("pause"):
-			get_tree().paused = true
-			ui.show_only("pause")
+			pause_game()
 			get_viewport().set_input_as_handled()
 		elif e.is_action_pressed("restart"):
 			start_track(idx)
+
+func pause_game() -> void:
+	if mode in ["count", "run"] and not get_tree().paused:
+		get_tree().paused = true
+		for n in ["wind", "carve", "grind"]:
+			sounds[n].volume_db = -60
+		ui.show_only("pause")
+
+func _notification(w: int) -> void:
+	if w == NOTIFICATION_WM_GO_BACK_REQUEST and ui:   # Android-Zurueck-Taste
+		if mode in ["count", "run"] and not get_tree().paused:
+			pause_game()
+		elif mode != "menu":
+			get_tree().paused = false
+			menu()
+		else:
+			get_tree().quit()
+	if w == NOTIFICATION_APPLICATION_FOCUS_OUT and ui and ui.touch_mode:
+		pause_game()
+
+func _fullscreen() -> void:
+	## Android: Vollbild + Querformat. iPhone-Safari kann das nicht und ignoriert es.
+	if ui.touch_mode and OS.has_feature("web"):
+		JavaScriptBridge.eval("(async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen({navigationUI:'hide'});await screen.orientation.lock('landscape')}catch(e){}})()", true)
+
+func _mobile_quality() -> void:
+	var vp := get_viewport()
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	var px := Vector2(DisplayServer.window_get_size())
+	max_scale = clampf(sqrt(1100000.0 / maxf(px.x * px.y, 1.0)), 0.35, 1.0)
+	vp.scaling_3d_scale = max_scale
+	RenderingServer.directional_shadow_atlas_set_size(1024, true)
+	sun.directional_shadow_max_distance = 32.0
+
+func _adapt(dt: float) -> void:
+	## Haelt das Spiel fluessig: Aufloesung, dann Schatten reduzieren
+	fps_t += dt
+	fps_n += 1
+	if fps_t < 2.0:
+		return
+	var fps := fps_n / fps_t
+	fps_t = 0.0
+	fps_n = 0
+	if fps < 42.0:
+		var vp := get_viewport()
+		if vp.scaling_3d_scale > max_scale * 0.6:
+			vp.scaling_3d_scale = maxf(vp.scaling_3d_scale * 0.85, max_scale * 0.6)
+		elif sun.shadow_enabled:
+			sun.shadow_enabled = false
+		else:
+			flakes.visible = false
 
 func toggle_mute() -> void:
 	AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
@@ -339,6 +397,12 @@ func _physics_process(dt: float) -> void:
 		rider.in_y = Input.get_axis("down", "up")
 		rider.in_grab = Input.is_action_pressed("grab")
 		rider.in_grind = Input.is_action_pressed("grind")
+		if ui.touch_mode:
+			var ax: Vector2 = ui.touch.axis()
+			if ax != Vector2.ZERO:
+				rider.in_x = ax.x
+				rider.in_y = ax.y
+			rider.in_grind = true
 		rider.in_jump = Input.is_action_pressed("jump")
 		if Input.is_action_just_released("jump"):
 			rider.release_jump()
@@ -399,6 +463,8 @@ func _process(dt: float) -> void:
 	if rider == null:
 		return
 	_loops(dt)
+	if ui.touch_mode and mode == "run":
+		_adapt(dt)
 	_camera(dt, false)
 	for b in track.bones:
 		b.node.rotation.y += dt * 2.5
