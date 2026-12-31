@@ -107,7 +107,7 @@ func _build_menu() -> void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var t := label(menu, "PRO WOLFBOARD", 74, Color.WHITE, 18)
 	at(t, 0, 0, Rect2(44, 16, 800, 90))
-	var sub := label(menu, "Mit Kalle Wolf. Fünf Berge, ein Rudel.", 22, ORANGE)
+	var sub := label(menu, "Kalle Wolf: halb Werwolf, halb Maschine. Fünf Berge.", 22, ORANGE)
 	at(sub, 0, 0, Rect2(48, 110, 800, 30))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 9)
@@ -128,9 +128,9 @@ func _build_menu() -> void:
 		st.size = Vector2(146, 64)
 		st.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		cards.append([b, st])
-	var help := label(menu, "PFEILE / WASD   Lenken · in der Luft Drehen & Flips\nLEERTASTE   halten = ducken, loslassen = springen\nX oder J   Grab (+ Richtung = anderer Grab)\nC oder K   Grinden (nahe am Rail halten)\nR  Neustart     ESC  Pause     M  Ton     Gamepad geht auch", 16, Color(0.92, 0.96, 1.0), 5)
+	var help := label(menu, "PFEILE / WASD   Lenken · in der Luft Drehen (Q/E schneller)\nLEERTASTE / K   halten = ducken, loslassen = springen\nY / J   Trick: Flip (+ Richtung)      X / L   Grab (+ Richtung)\nC / I   Grinden am Rail (+ Richtung)\nR  Neustart     ESC  Pause     M  Ton     Gamepad geht auch", 16, Color(0.92, 0.96, 1.0), 5)
 	if touch_mode:
-		help.text = "LINKER DAUMEN   Lenken · in der Luft Drehen & Flips\nSPRUNG   halten = ducken, loslassen = springen\nGRAB   in der Luft halten (+ Richtung)\nRails: einfach draufspringen, dann Balance halten"
+		help.text = "LINKER DAUMEN   Lenken · in der Luft drehen\nSPRUNG   halten = ducken, loslassen = springen\nTRICK / GRAB   in der Luft, mit Richtung variieren\nGRIND   am Rail drücken, dann Balance halten"
 		help.add_theme_font_size_override("font_size", 20)
 	if OS.has_feature("web") and not OS.has_feature("web_ios") and not OS.has_feature("web_macos"):
 		var ab := button(menu, "Android-App laden (APK)", func(): apk.emit(), 20)

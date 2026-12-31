@@ -8,6 +8,7 @@ signal landed(air_time: float)
 signal sfx(name: String)
 
 const G := 13.0
+const G_AIR := 11.8
 const Model := preload("res://scripts/rider_model.gd")
 const GRABS := {"": ["Indy", "indy", 350], "left": ["Melon", "melon", 400], "right": ["Tail Grab", "tail", 450], "up": ["Nose Grab", "nose", 450], "down": ["Mondheuler", "howl", 600]}
 
@@ -54,6 +55,10 @@ var in_y := 0.0
 var in_jump := false
 var in_grab := false
 var in_grind := false
+var in_spin := 0.0          # L1/R1: schneller drehen
+var flip_goal := 0.0
+var corked := false
+var grind_kind := ""
 
 func setup(t) -> void:
 	track = t
@@ -134,13 +139,13 @@ func _ground(dt: float) -> void:
 	var vf := vel.dot(f)
 	var vl := vel.dot(r)
 	vl *= exp(-(5.5 if not braking else 2.5) * dt)
-	var drag := 0.0072 if in_y > 0.5 else 0.0092
+	var drag := 0.0112 if in_y > 0.5 else 0.0148
 	if moon_on > 0:
 		drag *= 0.7
-	vf -= (drag * vf * absf(vf) + 0.25) * dt
+	vf -= (drag * vf * absf(vf) + 0.25 + maxf(vf - 27.0, 0.0) * 1.4) * dt
 	if braking:
 		vf = move_toward(vf, 3.0 if state == "ground" else 0.0, dt * 11.0)
-	elif vf < 9.0:
+	elif vf < 8.0:
 		vf += 6.0 * dt
 	vel = f * vf + r * vl
 	var was_up := vel.y
@@ -149,6 +154,14 @@ func _ground(dt: float) -> void:
 	if state == "done":
 		position.y = h
 		return
+	# Grind-Taste holt Kalle auch vom Boden aufs Rail
+	if in_grind and rail_cool <= 0.0:
+		air_t = 0.0
+		air_tricks = []
+		spin = 0.0
+		flip = 0.0
+		if _try_rail():
+			return
 	# Halfpipe: an der Coping-Kante nach oben und zurueck in die Pipe
 	var s := -position.z
 	var d: float = track.lateral(position)
@@ -186,6 +199,8 @@ func _takeoff() -> void:
 	spin = 0.0
 	flip = 0.0
 	spin_v = 0.0
+	flip_goal = 0.0
+	corked = false
 	flip_v = 0.0
 	grab = ""
 	grab_t = 0.0
@@ -194,13 +209,13 @@ func _takeoff() -> void:
 
 func _air(dt: float) -> void:
 	air_t += dt
-	vel.y -= G * dt
+	vel.y -= G_AIR * dt
+	vel = vel.limit_length(37.0)
 	position += vel * dt
 	crouch = move_toward(crouch, 0.55, dt * 3)
 	lean = move_toward(lean, 0.0, dt * 4)
 	var h: float = track.height(position.x, position.z)
 	var clear := position.y - h
-	var eta := clear / maxf(1.0, -vel.y + 8.0)
 	# Grabs
 	if in_grab and air_t > 0.12:
 		if grab == "":
@@ -217,27 +232,41 @@ func _air(dt: float) -> void:
 		_end_grab()
 	# Rotation
 	var gf := 0.72 if grab != "" else 1.0
-	if absf(in_x) > 0.3:
-		spin_v = move_toward(spin_v, in_x * 7.4 * gf, dt * 30)
+	var turn := clampf(in_x + in_spin * 1.35, -1.35, 1.35)
+	if absf(turn) > 0.3:
+		spin_v = move_toward(spin_v, turn * 7.0 * gf, dt * 30)
 	else:
 		var near := roundf(spin / PI) * PI
 		spin_v = clampf((near - spin) * 7.0, -5.0, 5.0)
-	if absf(in_y) > 0.5 and (grab == "" or flip_v != 0.0) and air_t > 0.1:
-		flip_v = move_toward(flip_v, -signf(in_y) * 6.6 * gf, dt * 30)
-	else:
-		var nf := roundf(flip / TAU) * TAU
-		# angefangene Flips laufen weiter, solange noch Luft ist
-		if absf(flip - nf) > 1.2 and eta > 0.3 and flip_v != 0.0:
-			nf = (ceilf(flip / TAU) if flip_v > 0 else floorf(flip / TAU)) * TAU
-		flip_v = clampf((nf - flip) * 8.0, -6.6, 6.6)
+	var before := flip
+	# Kurz vor der Landung dreht der Salto schneller, damit spaete Tricks noch aufgehen
+	var gn: Vector3 = track.normal(position.x, position.z)
+	var rel := vel.y + (gn.x * vel.x + gn.z * vel.z) / maxf(gn.y, 0.2)
+	var eta := maxf((rel + sqrt(maxf(rel * rel + 2.0 * G_AIR * clear, 0.0))) / G_AIR, 0.05)
+	var rate := clampf(absf(flip_goal - flip) / (eta * 0.85), 7.6 * gf, 14.0)
+	flip = move_toward(flip, flip_goal, rate * dt)
+	flip_v = (flip - before) / dt
 	spin += spin_v * dt
-	flip += flip_v * dt
 	up = up.lerp(Vector3.UP.lerp(track.normal(position.x, position.z), 0.6), 1.0 - exp(-3.0 * dt)).normalized()
 	if rail_cool <= 0 and _try_rail():
 		return
 	if clear <= 0.0:
 		position.y = h
 		_land()
+
+func press_flip() -> void:
+	## Trick-Taste: ein Druck = ein ganzer Salto, die Richtung bestimmt die Art
+	if state != "air" or absf(flip_goal) >= TAU * 3 - 0.1:
+		return
+	var way := 1.0
+	if flip_goal != 0.0:
+		way = signf(flip_goal)
+	elif in_y > 0.5:
+		way = -1.0
+	flip_goal += way * TAU
+	if absf(in_x) > 0.5 and absf(in_y) <= 0.5:
+		corked = true
+	sfx.emit("grab")
 
 func _end_grab() -> void:
 	if grab_t > 0.2:
@@ -256,6 +285,9 @@ func _collect_air() -> void:
 	var pts := 0
 	if flips > 0:
 		txt = ("Doppel-" if flips == 2 else ("Dreifach-" if flips > 2 else "")) + ("Backflip" if flip > 0 else "Frontflip")
+		if corked:
+			txt = ["", "Rodeo", "Doppel-Cork", "Triple-Cork"][mini(flips, 3)]
+			pts += 300
 		pts += 900 * flips * flips
 	if halves > 0:
 		txt += (" " if txt != "" else "") + str(halves * 180)
@@ -332,15 +364,16 @@ func _try_rail() -> bool:
 		if s < r.s0 or s > r.s1 - 3.0:
 			continue
 		var p := rail_point(r, s)
-		var reach := 1.9 if in_grind else 0.75
+		var reach := 2.4 if in_grind else 0.75
 		var dy := position.y - p.y
-		if absf(position.x - p.x) < reach and dy < 0.45 and dy > (-1.0 if in_grind else -0.35) and vel.y < 3.0:
+		if absf(position.x - p.x) < reach and dy < 0.45 and dy > (-1.3 if in_grind else -0.35) and vel.y < 3.0:
 			_collect_air()
 			if int(roundf(spin / PI)) % 2 != 0:
 				fakie = not fakie
 			rail = r
 			rail_s = s
 			rail_t = 0.0
+			grind_kind = "up" if in_y > 0.5 else ("down" if in_y < -0.5 else ("side" if absf(in_x) > 0.5 else ""))
 			balance = 0.05 * signf(position.x - p.x)
 			bal_dir = 1.0 if randf() > 0.5 else -1.0
 			state = "rail"
@@ -367,7 +400,7 @@ func _rail(dt: float) -> void:
 	vel = dir * spd
 	yaw = atan2(dir.x, -dir.z)
 	up = up.lerp(Vector3.UP, 0.2).normalized()
-	balance += (bal_dir * 0.35 + balance * 1.5) * dt + in_x * 2.4 * dt
+	balance += (bal_dir * 0.26 + balance * 1.15) * dt + in_x * 2.4 * dt
 	lean = balance
 	if absf(balance) > 1.0:
 		_grind_points()
@@ -378,8 +411,10 @@ func _rail(dt: float) -> void:
 
 func _grind_points() -> void:
 	if rail_t > 0.15:
-		var nm: String = {"pipe": "50-50 Rail", "box": "Box Slide", "log": "Baumstamm-Slide"}[rail.type]
-		add_trick(nm, int(200 + rail_t * 700))
+		var nm: String = {"": "50-50", "side": "Boardslide", "up": "Nosepress", "down": "Tailpress"}[grind_kind]
+		if rail.type == "log":
+			nm += " am Baumstamm"
+		add_trick(nm, int((200 if grind_kind == "" else 350) + rail_t * 700))
 		trick_text.emit(nm)
 
 func _leave_rail(boost: float) -> void:
@@ -462,11 +497,13 @@ func _orient(_dt: float) -> void:
 	var side := 0.0
 	if state == "ground" and in_y < -0.5 or state == "done":
 		side = 1.1
-	if state == "rail" and rail.type == "box":
+	if state == "rail" and grind_kind == "side":
 		side = PI / 2
 	b = b * Basis(Vector3.UP, -spin) * Basis(Vector3.RIGHT, flip)
 	if fakie:
 		b = b * Basis(Vector3.UP, PI)
+	if state == "rail" and grind_kind in ["up", "down"]:
+		b = b * Basis(Vector3.RIGHT, -0.22 if grind_kind == "up" else 0.22)
 	if side != 0.0:
 		b = b * Basis(Vector3.UP, side)
 	model.basis = b.orthonormalized()

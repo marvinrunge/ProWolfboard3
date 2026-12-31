@@ -4,10 +4,13 @@ extends Control
 signal pause_pressed
 
 const R := 95.0
+const CROSS := Vector2(-205, -200)   # Mitte des Tastenkreuzes
 const BTN := {
-	"jump": {"off": Vector2(-135, -135), "r": 92.0, "txt": "SPRUNG"},
-	"grab": {"off": Vector2(-320, -105), "r": 72.0, "txt": "GRAB"},
-	"pause": {"off": Vector2(-62, 0), "r": 36.0, "txt": "II"},
+	"jump": {"off": CROSS + Vector2(0, 112), "r": 70.0, "txt": "SPRUNG", "col": Color(0.2, 0.45, 0.95)},
+	"flip": {"off": CROSS + Vector2(-122, 0), "r": 62.0, "txt": "TRICK", "col": Color(0.75, 0.3, 0.75)},
+	"grab": {"off": CROSS + Vector2(122, 0), "r": 62.0, "txt": "GRAB", "col": Color(0.9, 0.25, 0.25)},
+	"grind": {"off": CROSS + Vector2(0, -112), "r": 62.0, "txt": "GRIND", "col": Color(0.15, 0.65, 0.4)},
+	"pause": {"off": Vector2(-62, 0), "r": 36.0, "txt": "II", "col": Color(0.03, 0.2, 0.62)},
 }
 var stick := Vector2.ZERO
 var stick_id := -1
@@ -47,9 +50,7 @@ func _input(e: InputEvent) -> void:
 					origin = e.position
 			else:
 				# Grosszuegig: die ganze rechte Haelfte reagiert, naechste Taste gewinnt
-				var dj: float = e.position.distance_to(pos_of("jump")) - BTN.jump.r
-				var dg: float = e.position.distance_to(pos_of("grab")) - BTN.grab.r
-				var b := "jump" if dj <= dg else "grab"
+				var b := nearest(e.position)
 				held[e.index] = b
 				Input.action_press(b)
 		else:
@@ -57,10 +58,7 @@ func _input(e: InputEvent) -> void:
 				stick_id = -1
 				stick = Vector2.ZERO
 			elif held.has(e.index):
-				var b: String = held[e.index]
-				held.erase(e.index)
-				if not b in held.values():
-					Input.action_release(b)
+				_let_go(e.index)
 		queue_redraw()
 	elif e is InputEventScreenDrag and e.index == stick_id:
 		var v: Vector2 = e.position - origin
@@ -70,6 +68,27 @@ func _input(e: InputEvent) -> void:
 		v /= R
 		stick = v if v.length() > 0.16 else Vector2.ZERO
 		queue_redraw()
+	elif e is InputEventScreenDrag and held.has(e.index):
+		# Daumen rutscht auf eine andere Taste, wie auf dem Pad
+		var b := nearest(e.position)
+		if b != held[e.index] and e.position.distance_to(pos_of(b)) < BTN[b].r * 0.8:
+			_let_go(e.index)
+			held[e.index] = b
+			Input.action_press(b)
+			queue_redraw()
+
+func nearest(p: Vector2) -> String:
+	var best := "jump"
+	for b in ["flip", "grab", "grind"]:
+		if p.distance_to(pos_of(b)) - BTN[b].r < p.distance_to(pos_of(best)) - BTN[best].r:
+			best = b
+	return best
+
+func _let_go(id: int) -> void:
+	var b: String = held[id]
+	held.erase(id)
+	if not b in held.values():
+		Input.action_release(b)
 
 func axis() -> Vector2:
 	## Nur die dominante Richtung zaehlt voll, damit man nicht versehentlich bremst oder flippt
@@ -88,9 +107,9 @@ func _draw() -> void:
 	for b in BTN:
 		var p := pos_of(b)
 		var on: bool = b in held.values()
-		draw_circle(p, BTN[b].r, Color(1.0, 0.55, 0.1, 0.65) if on else Color(0.03, 0.2, 0.62, 0.45))
+		draw_circle(p, BTN[b].r, Color(1.0, 0.55, 0.1, 0.75) if on else Color(BTN[b].col, 0.5))
 		draw_arc(p, BTN[b].r, 0, TAU, 48, Color(1, 1, 1, 0.75), 4, true)
-		draw_string(f, p + Vector2(-100, 10), BTN[b].txt, HORIZONTAL_ALIGNMENT_CENTER, 200, 28)
+		draw_string(f, p + Vector2(-100, 9), BTN[b].txt, HORIZONTAL_ALIGNMENT_CENTER, 200, 25)
 
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_RESIZED:

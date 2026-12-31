@@ -9,7 +9,7 @@ const ALL := [
 		"info": "Eisig, steil, schnell: von der Mausefalle bis zum Zielschuss.",
 		"sky": [Color(0.16, 0.38, 0.72), Color(0.75, 0.86, 0.95)], "sun": Color(1, 0.96, 0.88), "sun_deg": [-38, 35],
 		"snow": Color(0.93, 0.96, 1.0), "rock": Color(0.42, 0.4, 0.4), "energy": 1.0, "forest": 1.0, "nets": true, "snowfall": 0,
-		"goal_score": [8000, 20000, 45000], "goal_time": 75.0, "seed": 11,
+		"goal_score": [8000, 20000, 45000], "goal_time": 90.0, "seed": 11,
 		"sections": [
 			["Startschuss", 110, 19, 0.0, 13, {}],
 			["Mausefalle", 170, 31, 0.05, 13, {"cliff": 3.0}],
@@ -28,7 +28,7 @@ const ALL := [
 		"info": "Snowpark: große Kicker, viele Rails, lange Halfpipe.",
 		"sky": [Color(0.1, 0.32, 0.75), Color(0.68, 0.84, 0.98)], "sun": Color(1, 0.98, 0.94), "sun_deg": [-48, -30],
 		"snow": Color(0.97, 0.98, 1.0), "rock": Color(0.45, 0.43, 0.42), "energy": 1.05, "forest": 0.25, "nets": false, "snowfall": 0,
-		"goal_score": [15000, 40000, 90000], "goal_time": 90.0, "seed": 22,
+		"goal_score": [15000, 40000, 90000], "goal_time": 108.0, "seed": 22,
 		"sections": [
 			["Drop-In", 90, 17, 0.0, 17, {"r": [[50, 24, 0, "box"]]}],
 			["Rail Garden", 230, 15, 0.12, 18, {"r": [[20, 30, -6, "pipe"], [30, 30, 5, "box"], [90, 34, 0, "pipe"], [150, 34, -6, "box"], [155, 34, 6, "pipe"]]}],
@@ -44,7 +44,7 @@ const ALL := [
 		"info": "Sprung über die Wechte in ein enges Felscouloir, danach weite Powder-Bowls.",
 		"sky": [Color(0.22, 0.4, 0.66), Color(0.96, 0.82, 0.68)], "sun": Color(1, 0.84, 0.66), "sun_deg": [-20, 50],
 		"snow": Color(0.98, 0.95, 0.93), "rock": Color(0.36, 0.29, 0.26), "energy": 1.05, "forest": 0.5, "nets": false, "snowfall": 0,
-		"goal_score": [10000, 28000, 60000], "goal_time": 75.0, "seed": 33,
+		"goal_score": [10000, 28000, 60000], "goal_time": 90.0, "seed": 33,
 		"sections": [
 			["Rendezvous-Gipfel", 70, 15, 0.0, 14, {}],
 			["Die Wechte", 60, 36, 0.0, 9, {"cliff": 6.0, "canyon": 1.0}],
@@ -62,7 +62,7 @@ const ALL := [
 		"sky": [Color(0.015, 0.025, 0.09), Color(0.1, 0.14, 0.3)], "sun": Color(0.66, 0.76, 1.0), "sun_deg": [-50, 20],
 		"snow": Color(0.86, 0.91, 1.0), "rock": Color(0.3, 0.32, 0.4), "energy": 0.62, "forest": 1.6, "nets": false, "snowfall": 1,
 		"night": true, "birch": true,
-		"goal_score": [10000, 26000, 55000], "goal_time": 85.0, "seed": 44,
+		"goal_score": [10000, 26000, 55000], "goal_time": 102.0, "seed": 44,
 		"sections": [
 			["Gipfeltor", 90, 16, 0.0, 14, {}],
 			["Birkenwald", 260, 19, 0.3, 17, {"trees": 6, "rough": 0.8, "r": [[90, 34, 0, "log"]]}],
@@ -80,7 +80,7 @@ const ALL := [
 		"info": "Freeride pur: Klippen, Felsrinnen, extrem steil. Für Könner.",
 		"sky": [Color(0.08, 0.2, 0.5), Color(0.6, 0.74, 0.9)], "sun": Color(1, 0.95, 0.9), "sun_deg": [-32, -55],
 		"snow": Color(0.92, 0.95, 1.0), "rock": Color(0.3, 0.3, 0.33), "energy": 1.0, "forest": 0.0, "nets": false, "snowfall": 1,
-		"goal_score": [12000, 32000, 70000], "goal_time": 70.0, "seed": 55,
+		"goal_score": [12000, 32000, 70000], "goal_time": 84.0, "seed": 55,
 		"sections": [
 			["Gipfelgrat", 80, 18, 0.0, 10, {}],
 			["Nordwand", 170, 35, 0.25, 15, {"cliff": 4.0, "rough": 0.8}],

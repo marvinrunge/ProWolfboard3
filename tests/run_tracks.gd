@@ -58,6 +58,8 @@ func _init() -> void:
 					r.release_jump()
 			elif r.state == "air":
 				var clear: float = r.position.y - track.height(r.position.x, r.position.z)
+				if clear > 2.5 and airs % 4 == 0 and r.flip_goal == 0.0:
+					r.press_flip()
 				if clear > 2.0 and r.air_t < 0.9:
 					r.in_x = 1.0
 				elif clear > 2.0:

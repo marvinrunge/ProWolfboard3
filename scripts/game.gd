@@ -70,7 +70,9 @@ func _inputs() -> void:
 	var map := {
 		"left": [KEY_LEFT, KEY_A, JOY_BUTTON_DPAD_LEFT], "right": [KEY_RIGHT, KEY_D, JOY_BUTTON_DPAD_RIGHT],
 		"up": [KEY_UP, KEY_W, JOY_BUTTON_DPAD_UP], "down": [KEY_DOWN, KEY_S, JOY_BUTTON_DPAD_DOWN],
-		"jump": [KEY_SPACE, KEY_SPACE, JOY_BUTTON_A], "grab": [KEY_X, KEY_J, JOY_BUTTON_X], "grind": [KEY_C, KEY_K, JOY_BUTTON_Y],
+		# Tastenkreuz wie auf dem PS2-Pad: unten Sprung, links Trick, rechts Grab, oben Grind
+		"jump": [KEY_SPACE, KEY_K, JOY_BUTTON_A], "flip": [KEY_Z, KEY_J, JOY_BUTTON_X], "grab": [KEY_X, KEY_L, JOY_BUTTON_B], "grind": [KEY_C, KEY_I, JOY_BUTTON_Y],
+		"spin_l": [KEY_Q, KEY_Q, JOY_BUTTON_LEFT_SHOULDER], "spin_r": [KEY_E, KEY_E, JOY_BUTTON_RIGHT_SHOULDER],
 		"restart": [KEY_R, KEY_R, JOY_BUTTON_BACK], "pause": [KEY_ESCAPE, KEY_P, JOY_BUTTON_START], "mute": [KEY_M, KEY_M, JOY_BUTTON_RIGHT_STICK],
 	}
 	for a in map:
@@ -402,7 +404,9 @@ func _physics_process(dt: float) -> void:
 			if ax != Vector2.ZERO:
 				rider.in_x = ax.x
 				rider.in_y = ax.y
-			rider.in_grind = true
+		rider.in_spin = Input.get_axis("spin_l", "spin_r")
+		if Input.is_action_just_pressed("flip"):
+			rider.press_flip()
 		rider.in_jump = Input.is_action_pressed("jump")
 		if Input.is_action_just_released("jump"):
 			rider.release_jump()
