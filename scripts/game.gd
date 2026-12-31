@@ -32,12 +32,15 @@ var shake := 0.0
 var save := {}
 var cam_dir := Vector3.FORWARD
 var look := Vector3.ZERO
+var sounds := {}
+var loop_lv := {}
 
 func _ready() -> void:
 	randomize()
 	_inputs()
 	_load()
 	_environment()
+	_audio()
 	add_child(cam)
 	cam.far = 900.0
 	cam.fov = 68
@@ -121,39 +124,49 @@ void sky(){
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 uniform vec3 hor : source_color;
-void fragment(){ ALBEDO = mix(COLOR.rgb, hor, 0.45 + 0.5*(1.0-UV.y)); }
+void fragment(){ ALBEDO = mix(COLOR.rgb, hor, clamp(0.92 - UV.y*1.0, 0.25, 1.0)); }
 """
 	pm.shader = ps
 	peaks.material_override = pm
 	add_child(peaks)
 
 func _make_peaks(seed_v: int, snow: Color, rock: Color, dim: float) -> void:
-	var nz := FastNoiseLite.new()
-	nz.seed = seed_v
-	nz.frequency = 0.9
-	nz.fractal_octaves = 4
+	## Zwei Ringe aus einzelnen, unregelmaessigen Gipfeln
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_v
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var hs := []
-	var cnt := 160
-	for i in cnt:
-		var a := i * TAU / cnt
-		hs.append(60.0 + 150.0 * pow(absf(nz.get_noise_2d(cos(a) * 3, sin(a) * 3)) * 1.7, 0.8) + (18.0 if i % 2 == 0 else 0.0))
-	var lv := [0.0, 0.45, 0.75, 1.0]
-	for i in cnt:
-		var i2 := (i + 1) % cnt
-		for l in 3:
-			var q := []
-			for e in [[i, lv[l]], [i2, lv[l]], [i2, lv[l + 1]], [i, lv[l + 1]]]:
-				var a: float = e[0] * TAU / cnt
-				var rr: float = 780.0 - 60.0 * (1.0 - e[1])
-				q.append([Vector3(cos(a) * rr, -170.0 + (170.0 + hs[e[0]]) * e[1], sin(a) * rr), e[1]])
-			var lit := 0.72 + 0.28 * sin(i * 2.4 + l)
-			var base := snow.lerp(rock, clampf(0.65 - lv[l] * 0.6 + 0.35 * sin(i * 1.7 + l * 2.0), 0, 0.85)) * lit * dim
-			for j in [0, 1, 2, 0, 2, 3]:
-				st.set_color(base)
-				st.set_uv(Vector2(0, q[j][1]))
-				st.add_vertex(q[j][0])
+	for ring in 2:
+		var cnt := 26 if ring == 0 else 20
+		var dist := 800.0 if ring == 0 else 640.0
+		for i in cnt:
+			var a := (i + r.randf_range(-0.35, 0.35)) * TAU / cnt
+			var h := r.randf_range(110, 250) if ring == 0 else r.randf_range(35, 105)
+			var rad := h * r.randf_range(0.9, 1.25) + 60.0
+			var c := Vector3(cos(a) * dist, -90, sin(a) * dist)
+			var seg := 9
+			var lv := [[0.0, 1.0], [0.38, 0.62], [0.7, 0.3], [1.0, 0.0]]
+			var pts := []
+			for l in 4:
+				var row := []
+				for j in seg:
+					var b := j * TAU / seg + l * 0.3
+					var q: float = rad * lv[l][1] * r.randf_range(0.75, 1.25)
+					row.append(c + Vector3(cos(b) * q, (h + 90) * lv[l][0] + (r.randf_range(-0.08, 0.08) * h if l in [1, 2] else 0.0), sin(b) * q))
+				pts.append(row)
+			for l in 3:
+				for j in seg:
+					var j2 := (j + 1) % seg
+					for tri in [[pts[l][j], pts[l][j2], pts[l + 1][j2]], [pts[l][j], pts[l + 1][j2], pts[l + 1][j]]]:
+						var n: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
+						if n.y < 0: n = -n
+						var lit := clampf(0.62 + 0.45 * n.dot(sun.basis.z), 0.35, 1.05)
+						var rk := clampf([0.55, 0.42, 0.1][l] + r.randf_range(-0.3, 0.3), 0.0, 0.8)
+						var col := snow.lerp(rock, rk) * lit * dim
+						for v in tri:
+							st.set_color(col)
+							st.set_uv(Vector2(0, clampf((v.y + 90.0) / 340.0 + (0.12 if ring == 1 else 0.0), 0, 1)))
+							st.add_vertex(v)
 	peaks.mesh = st.commit()
 
 func _setup_world(i: int) -> void:
@@ -171,12 +184,12 @@ func _setup_world(i: int) -> void:
 	sky_mat.set_shader_parameter("suncol", d.sun)
 	sky_mat.set_shader_parameter("night", 1.0 if night else 0.0)
 	peaks.material_override.set_shader_parameter("hor", d.sky[1])
-	_make_peaks(d.seed, d.snow, d.rock, 0.45 if night else 1.0)
 	sun.light_color = d.sun
-	sun.light_energy = d.energy * (0.55 if night else 0.85)
+	sun.light_energy = d.energy * (0.4 if night else 0.55)
 	sun.rotation_degrees = Vector3(d.sun_deg[0], d.sun_deg[1], 0)
-	env.ambient_light_color = Color(0.5, 0.64, 0.95) if not night else Color(0.3, 0.4, 0.8)
-	env.ambient_light_energy = 0.55 if not night else 0.42
+	_make_peaks(d.seed, d.snow, d.rock, 0.3 if night else 1.0)
+	env.ambient_light_color = Color(0.6, 0.72, 0.95) if not night else Color(0.3, 0.4, 0.8)
+	env.ambient_light_energy = 0.5 if not night else 0.3
 	env.fog_light_color = d.sky[1]
 	env.fog_density = 0.0016 if d.snowfall == 0 else 0.0034
 	rider = Rider.new()
@@ -202,7 +215,7 @@ func _effects(d: Dictionary) -> void:
 	dot.material = m
 	spray = CPUParticles3D.new()
 	spray.mesh = dot
-	spray.amount = 110
+	spray.amount = 170
 	spray.lifetime = 0.65
 	spray.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	spray.emission_sphere_radius = 0.35
@@ -210,8 +223,8 @@ func _effects(d: Dictionary) -> void:
 	spray.initial_velocity_min = 2.0
 	spray.initial_velocity_max = 6.0
 	spray.gravity = Vector3(0, -9, 0)
-	spray.scale_amount_min = 0.4
-	spray.scale_amount_max = 1.5
+	spray.scale_amount_min = 0.25
+	spray.scale_amount_max = 0.8
 	spray.emitting = false
 	world.add_child(spray)
 	flakes = CPUParticles3D.new()
@@ -273,8 +286,44 @@ func _unhandled_input(e: InputEvent) -> void:
 func toggle_mute() -> void:
 	AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
 
-func play_sfx(_n: String) -> void:
-	pass
+func _audio() -> void:
+	for n in ["jump", "land", "grab", "rail", "crash", "bone", "howl", "wind", "carve", "grind", "music"]:
+		var st: AudioStream = load("res://audio/%s.%s" % [n, "ogg" if n == "music" else "wav"])
+		var p := AudioStreamPlayer.new()
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		if n == "music":
+			st.loop = true
+			p.volume_db = -13
+		elif n in ["wind", "carve", "grind"]:
+			st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			st.loop_end = int(st.get_length() * st.mix_rate)
+			p.volume_db = -60
+		else:
+			p.volume_db = -7
+			p.max_polyphony = 3
+		p.stream = st
+		add_child(p)
+		sounds[n] = p
+		if n in ["wind", "carve", "grind", "music"]:
+			p.play()
+
+func play_sfx(n: String) -> void:
+	if sounds.has(n):
+		sounds[n].play()
+
+func _loops(dt: float) -> void:
+	var on: bool = mode in ["run", "done"] and not get_tree().paused
+	var spd: float = rider.speed()
+	var g: bool = rider.state in ["ground", "done"]
+	var lv := {
+		"wind": clampf(spd / 42.0, 0, 1) * (0.55 if g else 0.75) if on else 0.0,
+		"carve": (0.1 + absf(rider.lean) * 0.4 + (0.4 if rider.in_y < -0.5 else 0.0)) * clampf(spd / 20.0, 0, 1) if on and g else 0.0,
+		"grind": 0.55 if on and rider.state == "rail" else 0.0,
+	}
+	for n in lv:
+		loop_lv[n] = lerpf(loop_lv.get(n, 0.0), lv[n], 1.0 - exp(-10.0 * dt))
+		sounds[n].volume_db = linear_to_db(maxf(loop_lv[n], 0.0005)) - 6.0
+	sounds.wind.pitch_scale = 0.8 + clampf(spd / 45.0, 0, 1) * 0.6
 
 func _physics_process(dt: float) -> void:
 	if mode == "count":
@@ -347,14 +396,15 @@ func _finish() -> void:
 	play_sfx("howl")
 
 func _process(dt: float) -> void:
-	if get_tree().paused or rider == null:
+	if rider == null:
 		return
+	_loops(dt)
 	_camera(dt, false)
 	for b in track.bones:
 		b.node.rotation.y += dt * 2.5
 	if mode != "menu":
 		ui.update_hud(rider, time, track, bones, dt)
-	peaks.position = Vector3(cam.position.x, cam.position.y - 40, cam.position.z)
+	peaks.position = Vector3(cam.position.x, cam.position.y - 95, cam.position.z)
 	flakes.position = cam.position + rider.vel * 0.5 + Vector3(0, 5, -8)
 	_snow_fx()
 
@@ -400,12 +450,12 @@ func _camera(dt: float, snap: bool) -> void:
 	want = want.lerp(Vector3.FORWARD, 0.25).normalized()
 	cam_dir = cam_dir.lerp(want, 1.0 if snap else 1.0 - exp(-4.5 * dt)).normalized()
 	var spd := v.length()
-	var dist := 5.2 + spd * 0.045
+	var dist := 4.3 + spd * 0.035
 	if mode == "done":
 		var a2 := done_t * 0.7
 		cam_dir = Vector3.FORWARD.rotated(Vector3.UP, minf(a2, 2.6))
 		dist = 4.5
-	var goal := p - cam_dir * dist + Vector3.UP * 2.5
+	var goal := p - cam_dir * dist + Vector3.UP * 2.15
 	goal.y = maxf(goal.y, track.height(goal.x, goal.z) + 1.1)
 	cam.position = goal
 	var tgt := p + cam_dir * 3.0 + Vector3.UP * (0.9 if mode != "done" else 0.6)

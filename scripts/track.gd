@@ -169,9 +169,14 @@ void fragment(){
  float groom = sin(wp.x*14.0)*0.025*COLOR.a*nearf;
  float soft = (vn(wp.xz*0.35)-0.5)*0.10 + (vn(wp.xz*2.3)-0.5)*0.07*nearf;
  vec3 c = COLOR.rgb*tint*(0.95+groom+soft);
- float sp = step(0.988,hash(floor(wp.xz*22.0)))*nearf*COLOR.a;
- ALBEDO = c;
- EMISSION = vec3(sp*0.25);
+ float sp = step(0.992,hash(floor(wp.xz*45.0)))*nearf*COLOR.a;
+ float rocky = clamp(1.0-COLOR.a*3.4,0.0,1.0);
+ float strata = vn(vec2(wp.y*0.9+vn(wp.xz*0.25)*3.0, (wp.x+wp.z)*0.12));
+ float grain = vn(vec2(wp.z*1.1,wp.y*1.6));
+ c *= mix(1.0, 0.5+0.55*strata+0.35*grain, rocky);
+ c = mix(c, vec3(0.82,0.87,0.95), rocky*smoothstep(0.55,0.95,vn(vec2(wp.z*0.12,wp.y*0.8))*0.75+grain*0.25)*0.6);
+ ALBEDO = c*0.9;
+ EMISSION = vec3(sp*0.12);
  ROUGHNESS = 0.85;
  SPECULAR = 0.25;
 }
@@ -327,7 +332,8 @@ func _build_rails() -> void:
 			mi.mesh = mesh
 			mi.material_override = mats[r.type]
 			add_child(mi)
-			mi.look_at_from_position((a + b) * 0.5 - Vector3.UP * (0.24 if r.type == "log" else 0.09), b, Vector3.UP)
+			var sink := Vector3.UP * (0.24 if r.type == "log" else 0.09)
+			mi.look_at_from_position((a + b) * 0.5 - sink, b - sink, Vector3.UP)
 			if r.type != "box":
 				mi.rotate_object_local(Vector3.RIGHT, PI / 2)
 			if i % 4 == 1:
@@ -553,8 +559,9 @@ func _floodlights() -> void:
 		add_child(lamp)
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.88, 0.66)
-		l.light_energy = 3.0
-		l.omni_range = 32.0
+		l.light_energy = 7.0
+		l.omni_range = 36.0
+		l.omni_attenuation = 0.8
 		l.position = Vector3(x - side * 4.0, g + 9, -s)
 		l.distance_fade_enabled = true
 		l.distance_fade_begin = 90.0
