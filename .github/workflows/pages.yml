@@ -1,0 +1,72 @@
+name: Web-Build & GitHub Pages
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  GODOT: 4.4.1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: godot
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT }}-web-nothreads
+      - name: Godot und Web-Templates laden
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT}-stable"
+          dest="$HOME/.local/share/godot/export_templates/${GODOT}.stable"
+          mkdir -p ~/godot "$dest"
+          curl -fsSL -o g.zip "$base/Godot_v${GODOT}-stable_linux.x86_64.zip" &
+          p1=$!
+          curl -fsSL -o t.tpz "$base/Godot_v${GODOT}-stable_export_templates.tpz" &
+          p2=$!
+          wait $p1; wait $p2
+          unzip -qoj g.zip -d ~/godot
+          mv ~/godot/Godot_v* ~/godot/godot
+          unzip -qoj t.tpz 'templates/web_nothreads*' templates/version.txt -d "$dest"
+          rm g.zip t.tpz
+      - name: Importieren
+        run: ~/godot/godot --headless --import
+      - name: Alle Strecken automatisch abfahren
+        run: timeout 300 ~/godot/godot --headless --fixed-fps 60 --script res://tests/run_tracks.gd
+      - name: Web-Export
+        run: |
+          mkdir -p build/web
+          ~/godot/godot --headless --export-release Web build/web/index.html
+          test -s build/web/index.wasm && test -s build/web/index.pck
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+        continue-on-error: true
+      - id: deployment
+        uses: actions/deploy-pages@v4
